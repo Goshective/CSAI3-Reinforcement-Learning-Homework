@@ -1,5 +1,5 @@
 from torch import nn
-import source
+from source.code.networks.core.modules import ResNet
 import torch
 
 class ConvNet(nn.Module):
@@ -40,12 +40,16 @@ class ConvNet(nn.Module):
                  mid_channels,
                  **kwargs):
         super().__init__()
-        ## YOUR CODE HERE
-        ## Initialize the necessary layers
-        # Placeholder until the layers are written (then delete it): one linear layer,
-        # the same for every point, from the label of the point to its logit. It trains,
-        # but it cannot play Go.
-        self.placeholder = nn.Linear(1, 1)
+
+        self.embedder = nn.Embedding(
+            num_embeddings=in_channels,
+            embedding_dim=mid_channels
+        )
+
+        self.body = ResNet([mid_channels], **kwargs)
+
+        self.move_head = nn.Linear(mid_channels, 1)
+        self.pass_head = nn.Linear(mid_channels, 1)
 
     def __call__(self, signal):
         """Compute the logits of all actions for a batch of boards.
@@ -71,12 +75,27 @@ class ConvNet(nn.Module):
         is restored before the logits are made, so the order of the output
         matches the actions of the expert.
         """
-        ## YOUR CODE HERE
-        ## Code the forward pass of the network
-        # Placeholder until the forward pass is written (then delete it): the placeholder
-        # layer on the label of every point; the pass gets the mean of their logits.
-        points = self.placeholder(signal.flatten(start_dim=1).float()[..., None])[..., 0]
-        return torch.cat([points, points.mean(dim=1, keepdim=True)], dim=1)
+        # (N, H, W) -> (N, H, W, C)
+        signal = self.embedder(signal)
+
+        # (N, H, W, C) -> (N, C, W, H)
+        signal = signal.permute(0, 3, 2, 1)
+
+        # (N, C, W, H)
+        signal = self.body(signal)
+
+        # Restore spatial layout
+        # (N, C, W, H) -> (N, H, W, C)
+        signal = signal.permute(0, 3, 2, 1)
+
+        # Move logits: (N, H, W, 1) -> (N, H*W)
+        moves = self.move_head(signal).flatten(start_dim=1)
+
+        # Pass logit: (N, C) -> (N, 1)
+        passes = self.pass_head(signal.mean(dim=(1, 2)))
+
+        # (N, H*W + 1)
+        return torch.cat([moves, passes], dim=1)
 
 
 class ValueNet(nn.Module):
@@ -106,7 +125,7 @@ class ValueNet(nn.Module):
                  **kwargs):
         super().__init__()
         self.embedder = nn.Embedding(num_embeddings=in_channels, embedding_dim=mid_channels)
-        self.body = source.code.networks.core.modules.ResNet([mid_channels], **kwargs)
+        self.body = ResNet([mid_channels], **kwargs)
         self.head = nn.Linear(mid_channels, 1)
 
     def __call__(self, signal):
