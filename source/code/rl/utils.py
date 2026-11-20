@@ -52,10 +52,15 @@ def sample_action(logits, T=1.0):
     int
         Index of the chosen action.
     """
-    ## YOUR CODE HERE
-    # Implement the sampling procedure below
-    action = 0
-    return action
+    logits = torch.as_tensor(logits, dtype=torch.float32)
+
+    if T <= 0:
+        return torch.argmax(logits).item()
+
+    probabilities = torch.softmax(logits / T, dim=0)
+    action = torch.multinomial(probabilities, num_samples=1)
+
+    return action.item()
 
 
 def accuracy(policy, inputs, actions, batch_size=2048):

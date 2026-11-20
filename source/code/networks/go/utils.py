@@ -28,6 +28,22 @@ def choose_action(policy, board, T=0):
     int
         Index of the chosen action.
     """
-    ## YOUR CODE HERE
-    action = 0
-    return action
+    device = next(policy.parameters()).device
+
+    signal = torch.as_tensor(
+        board, dtype=torch.long, device=device
+    )
+    signal = signal.unsqueeze(0)
+
+    with torch.no_grad():
+        logits = policy(signal).squeeze(0)
+
+    mask = torch.as_tensor(
+        go_env.legal_mask(board),
+        dtype=torch.bool,
+        device=device
+    )
+
+    logits[~mask] = float("-inf")
+
+    return rl.utils.sample_action(logits, T)
