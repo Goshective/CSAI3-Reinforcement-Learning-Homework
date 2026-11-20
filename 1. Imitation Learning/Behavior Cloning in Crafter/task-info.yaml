@@ -20,9 +20,8 @@ files:
     visible: true
     is_binary: true
     learner_created: false
-  - name: expert_moves.npz
-    visible: true
-    is_binary: true
+  - name: tests/__init__.py
+    visible: false
     learner_created: false
 status: Unchecked
 record: -1

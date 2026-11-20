@@ -102,36 +102,15 @@ def train_imitation_learning(
         for start in range(0, num_samples, batch_size):
             if max_steps is not None and num_steps >= max_steps:
                 break
-
             indices = order[start:start + batch_size]
-
-            # 1. Clear previous gradients
             optimizer.zero_grad()
-
-            # 2. Forward pass
             policy.train()
             logits = policy(observations[indices])
             policy.eval()
-
-            # 3. Cross-entropy loss
-            loss = nn.functional.cross_entropy(
-                logits,
-                targets[indices],
-                reduction="mean"
-            )
-
-            # 4. Backprop
+            loss = nn.functional.cross_entropy(logits, targets[indices])
             loss.backward()
-
-            # 5. Gradient clipping
-            nn.utils.clip_grad_norm_(
-                policy.parameters(),
-                clip_norm
-            )
-
-            # 6. Optimizer step
+            nn.utils.clip_grad_norm_(policy.parameters(), max_norm=clip_norm)
             optimizer.step()
-
             total_loss += loss.item() * len(indices)
             num_seen += len(indices)
             num_steps += 1
