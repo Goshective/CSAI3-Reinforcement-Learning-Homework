@@ -62,6 +62,21 @@ def choose_action(policy, map_view, feature_vector, T=0):
     int
         Index of the chosen action.
     """
-    ## YOUR CODE HERE
-    action = 0
+    # 1. Get the device of the policy
+    device = next(policy.parameters()).device
+
+    # 2. Encode the observation as a batch of one
+    signal = encode_observation(
+        map_view[None, ...],
+        feature_vector[None, ...]
+    ).to(device)
+
+    # 3. Infer action logits
+    policy.eval()
+    with torch.no_grad():
+        logits = policy(signal).squeeze(0)
+
+    # 4. Sample an action (no masking needed)
+    action = rl.utils.sample_action(logits, T)
+
     return action
