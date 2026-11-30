@@ -317,25 +317,22 @@ def train_proximal_policy_gradient(
     model = _PolicyBatchModel(policy)
 
     for iteration in range(iterations):
-        for iteration in range(iterations):
-            reporter.start_batch(iteration + 1, iterations)
-            policy.cpu()
+        reporter.start_batch(iteration + 1, iterations)
+        policy.cpu()
 
-            # 1. Sample
-            rollouts = tasks.sample_rollouts(
-                policy=policy,
-                task=task,
-                n_rollouts=rollouts_per_iteration,
-                opponents=opponents,
-                generator=generator,
-                callback=reporter.record_rollout,
-                workers=rollout_workers,
-            )
+        # 1. Sample
+        rollouts = tasks.sample_rollouts(
+            task=task,
+            policy=policy,
+            iteration=iteration,
+            episodes_per_iteration=rollouts_per_iteration,
+            generator=generator,
+            opponents=opponents,
+            max_workers=rollout_workers,
+            rollout_callbacks=(reporter.record_rollout,),
+        )
 
-            reporter.after_rollouts(
-                rollouts,
-                iteration + 1
-            )
+        reporter.after_rollouts(rollouts, iteration + 1)
 
         # 2. Process
         dataset = process_rollouts(
@@ -346,9 +343,8 @@ def train_proximal_policy_gradient(
 
         # Discount and center rewards, then make minibatches of learner actions.
 
-        if dataset is not None:
-            loader, validation_loader = _rollout_loaders(
-                task, dataset, batch_size, seed + iteration)
+        loader, validation_loader = _rollout_loaders(
+            task, dataset, batch_size, seed + iteration)
 
         # Optimize + PPO Loss
         optimizer = torch.optim.AdamW(
@@ -381,16 +377,16 @@ def train_proximal_policy_gradient(
 
             fit = train_loop.train_model(
                 model=model,
-                train_loader=loader,
-                losses=loss,
+                n_epochs=epochs_per_batch,
+                train_dl=loader,
+                valid_dl=validation_loader,
+                loss=loss,
                 optimizer=optimizer,
-                epochs=epochs_per_batch,
-                validation_loader=validation_loader,
                 metrics={
-                    'clipped': lambda batch:
-                    _clipped_ratio_metric(batch, clip)
+                    "clipped_share": lambda batch: _clipped_ratio_metric(batch, clip)
                 },
                 device=training_device,
+                show_progress=show_progress,
             )
 
         # Fit for all epochs; clipped share is a metric, not a stop rule.
