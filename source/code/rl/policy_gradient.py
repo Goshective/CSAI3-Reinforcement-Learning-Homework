@@ -390,6 +390,8 @@ def train_proximal_policy_gradient(
             )
 
         # Fit for all epochs; clipped share is a metric, not a stop rule.
+        # Evaluation callbacks encode Crafter observations on the CPU.
+        policy.cpu()
         reporter.finish_batch(policy, rollouts, fit, loader,
                               iteration + 1, iterations)
 
